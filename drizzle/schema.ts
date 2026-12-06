@@ -1,4 +1,4 @@
-import { int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { double, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -20,6 +20,42 @@ export const users = mysqlTable("users", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
+});
+
+/** Short-lived, hashed challenge generated only in the authorized Telegram private chat. */
+export const telegramLinkCodes = mysqlTable("telegram_link_codes", {
+  id: int("id").autoincrement().primaryKey(),
+  codeHash: varchar("codeHash", { length: 64 }).notNull().unique(),
+  telegramUserId: varchar("telegramUserId", { length: 32 }).notNull(),
+  attempts: int("attempts").default(0).notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+});
+
+/** Opaque, revocable bearer credentials issued only after one-time Telegram pairing. */
+export const telegramDeviceSessions = mysqlTable("telegram_device_sessions", {
+  id: int("id").autoincrement().primaryKey(),
+  tokenHash: varchar("tokenHash", { length: 64 }).notNull().unique(),
+  telegramUserId: varchar("telegramUserId", { length: 32 }).notNull().unique(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  revokedAt: timestamp("revokedAt"),
+});
+
+/** Stores only validated analysis summaries and delivery state; never images or candle data. */
+export const eyeAnalysisResults = mysqlTable("eye_analysis_results", {
+  sessionId: varchar("sessionId", { length: 64 }).primaryKey(),
+  telegramUserId: varchar("telegramUserId", { length: 32 }).notNull(),
+  assetName: varchar("assetName", { length: 128 }).notNull(),
+  timeframe: varchar("timeframe", { length: 32 }).notNull(),
+  marketVariant: mysqlEnum("marketVariant", ["normal", "otc", "unspecified"]).default("unspecified").notNull(),
+  direction: mysqlEnum("direction", ["BUY", "SELL"]).notNull(),
+  confidence: double("confidence").notNull(),
+  analyzedAt: timestamp("analyzedAt").notNull(),
+  modelVersion: varchar("modelVersion", { length: 128 }).notNull(),
+  chartMatch: mysqlEnum("chartMatch", ["matched"]).notNull(),
+  deliveryStatus: mysqlEnum("deliveryStatus", ["pending", "sent", "failed"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
 });
 
 export type User = typeof users.$inferSelect;

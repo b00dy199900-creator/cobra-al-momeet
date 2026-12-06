@@ -59,6 +59,9 @@ export type InvokeParams = {
   tool_choice?: ToolChoice;
   maxTokens?: number;
   max_tokens?: number;
+  maxCompletionTokens?: number;
+  max_completion_tokens?: number;
+  maxRetries?: number;
   outputSchema?: OutputSchema;
   output_schema?: OutputSchema;
   responseFormat?: ResponseFormat;
@@ -282,13 +285,17 @@ const computeBackoffDelay = (attempt: number, retryAfterMs?: number): number => 
 
 // Retries non-2xx responses and network errors with exponential backoff, then returns
 // the final Response so callers keep their existing error handling.
-const fetchWithBackoff = async (url: string, init: FetchInit): Promise<Response> => {
+const fetchWithBackoff = async (
+  url: string,
+  init: FetchInit,
+  maxRetries = RETRY_MAX_RETRIES,
+): Promise<Response> => {
   let lastError: unknown;
 
-  for (let attempt = 0; attempt <= RETRY_MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
     try {
       const response = await fetch(url, init);
-      if (response.ok || attempt === RETRY_MAX_RETRIES) {
+      if (response.ok || attempt === maxRetries) {
         return response;
       }
 
@@ -302,7 +309,7 @@ const fetchWithBackoff = async (url: string, init: FetchInit): Promise<Response>
       await sleep(computeBackoffDelay(attempt, retryAfterMs));
     } catch (error) {
       lastError = error;
-      if (attempt === RETRY_MAX_RETRIES) throw error;
+      if (attempt === maxRetries) throw error;
       console.warn("LLM request retry scheduled after network failure");
       await sleep(computeBackoffDelay(attempt));
     }
@@ -330,6 +337,9 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     reasoning,
     maxTokens,
     max_tokens,
+    maxCompletionTokens,
+    max_completion_tokens,
+    maxRetries,
   } = params;
 
   const payload: Record<string, unknown> = {
@@ -350,7 +360,13 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
   }
 
   const resolvedMaxTokens = max_tokens ?? maxTokens;
-  if (typeof resolvedMaxTokens === "number") {
+  const resolvedMaxCompletionTokens = max_completion_tokens ?? maxCompletionTokens;
+  if (typeof resolvedMaxTokens === "number" && typeof resolvedMaxCompletionTokens === "number") {
+    throw new Error("Use either max_tokens or max_completion_tokens, not both.");
+  }
+  if (typeof resolvedMaxCompletionTokens === "number") {
+    payload.max_completion_tokens = resolvedMaxCompletionTokens;
+  } else if (typeof resolvedMaxTokens === "number") {
     payload.max_tokens = resolvedMaxTokens;
   }
 
@@ -372,6 +388,11 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
     payload.response_format = normalizedResponseFormat;
   }
 
+  const retryCount = maxRetries ?? RETRY_MAX_RETRIES;
+  if (!Number.isSafeInteger(retryCount) || retryCount < 0 || retryCount > RETRY_MAX_RETRIES) {
+    throw new Error(`maxRetries must be an integer between 0 and ${RETRY_MAX_RETRIES}.`);
+  }
+
   const response = await fetchWithBackoff(resolveApiUrl(), {
     method: "POST",
     headers: {
@@ -379,7 +400,7 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
       authorization: `Bearer ${ENV.forgeApiKey}`,
     },
     body: JSON.stringify(payload),
-  });
+  }, retryCount);
 
   if (!response.ok) {
     const errorText = await response.text();

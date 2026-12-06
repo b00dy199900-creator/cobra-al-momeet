@@ -8,6 +8,8 @@ import { appRouter } from "../routers";
 import { createContext } from "./context";
 import { createCorsMiddleware } from "./cors";
 import { clearLegacySessionCookie } from "./cookies";
+import { startTelegramBot } from "../cobra/telegram-bot";
+import { registerEyeApi } from "../cobra/eye-api";
 
 async function startServer() {
   const app = express();
@@ -15,6 +17,8 @@ async function startServer() {
 
   app.use(createCorsMiddleware());
   app.use(clearLegacySessionCookie());
+
+  registerEyeApi(app);
 
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
@@ -37,6 +41,7 @@ async function startServer() {
   const port = parseInt(process.env.PORT || "3000");
   server.listen(port, () => {
     console.log("[api] server listening");
+    startTelegramBot();
   });
 }
 

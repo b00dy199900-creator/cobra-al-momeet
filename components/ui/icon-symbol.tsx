@@ -16,6 +16,7 @@ type MaterialIconColor = ComponentProps<typeof MaterialIcons>["color"];
  */
 const MAPPING = {
   "house.fill": "home",
+  "eye.fill": "visibility",
   "paperplane.fill": "send",
   "chevron.left.forwardslash.chevron.right": "code",
   "chevron.right": "chevron-right",
