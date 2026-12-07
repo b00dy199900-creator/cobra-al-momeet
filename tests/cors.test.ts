@@ -114,6 +114,22 @@ describe("Mobile API origin and cookie isolation", () => {
     expect(web.headers.get("vary")).toContain("Origin");
   });
 
+  it("allows an exact same-origin production request but rejects a different host or port", async () => {
+    const base = await testServer();
+    const sameOrigin = await fetch(`${base}/read`, {
+      headers: { Origin: base },
+    });
+    expect(sameOrigin.status).toBe(200);
+    expect(sameOrigin.headers.get("access-control-allow-origin")).toBe(base);
+
+    const baseUrl = new URL(base);
+    const differentPort = `${baseUrl.protocol}//${baseUrl.hostname}:${Number(baseUrl.port) + 1}`;
+    const crossOrigin = await fetch(`${base}/read`, {
+      headers: { Origin: differentPort },
+    });
+    expect(crossOrigin.status).toBe(403);
+  });
+
   it("allows only the exact dynamic packager and Dashboard origins for a loopback API", async () => {
     vi.stubEnv("EXPO_PACKAGER_PROXY_URL", "http://localhost:48081");
     vi.stubEnv("EXPO_WEB_PREVIEW_URL", "http://127.0.0.1:48328");
