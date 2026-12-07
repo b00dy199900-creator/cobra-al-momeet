@@ -175,10 +175,11 @@ export function buildEyeSummaryText(result: EyeResult): string {
     `الأصل المدخل: ${result.assetName}`,
     `الفريم المدخل: ${result.timeframe}`,
     `نسخة السوق: ${marketLabel}`,
-    `النتيجة: ${result.direction === "BUY" ? "شراء" : "بيع"} (${result.direction})`,
-    `ثقة النموذج: ${Math.round(result.confidence * 100)}٪`,
+    `النتيجة المبلّغ عنها من الجهاز: ${result.direction === "BUY" ? "شراء" : "بيع"} (${result.direction}) — غير متحقق منها خادميًا`,
+    `ثقة النموذج المعلنة من الجهاز: ${Math.round(result.confidence * 100)}٪`,
     `وقت التحليل: ${result.analyzedAt}`,
     `إصدار النموذج: ${result.modelVersion}`,
+    "رمز الربط يثبت حيازة الجهاز للاعتماد فقط، ولا يثبت أن النموذج نفّذ التحليل أو أن النتيجة غير معدّلة.",
     "مطابقة الرسم: تم التحقق محليًا من الاسم والفريم فقط؛ ليست مطابقة منصة أو ضمان دقة.",
     "هذا ملخص فقط؛ لا صور أو شموع خام، ولم تُنفذ أي صفقة.",
   ].join("\n");

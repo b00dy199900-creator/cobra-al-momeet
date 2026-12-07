@@ -21,7 +21,9 @@ describe("Telegram Eye summary", () => {
     expect(text).toContain("الأصل المدخل: EUR/USD");
     expect(text).toContain("الفريم المدخل: 1m");
     expect(text).toContain("OTC — اختيار يدوي غير مثبت من بيانات المنصة");
-    expect(text).toContain("النتيجة: شراء (BUY)");
+    expect(text).toContain("النتيجة المبلّغ عنها من الجهاز: شراء (BUY) — غير متحقق منها خادميًا");
+    expect(text).toContain("ثقة النموذج المعلنة من الجهاز: 81٪");
+    expect(text).toContain("لا يثبت أن النموذج نفّذ التحليل أو أن النتيجة غير معدّلة");
     expect(text).toContain("لا صور أو شموع خام");
     expect(text).not.toContain("eye-test-123");
   });
