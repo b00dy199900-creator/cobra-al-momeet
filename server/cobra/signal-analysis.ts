@@ -12,8 +12,7 @@ export type SignalAnalysisErrorCode =
   | "MODEL_NOT_AVAILABLE"
   | "AI_REQUEST_FAILED"
   | "AI_INVALID_RESPONSE"
-  | "NO_SIGNAL"
-  | "LOW_CONFIDENCE";
+  | "NO_SIGNAL";
 
 const errorMessages: Record<SignalAnalysisErrorCode, string> = {
   INVALID_CONTEXT: "سياق تحليل السوق غير صالح.",
@@ -24,7 +23,6 @@ const errorMessages: Record<SignalAnalysisErrorCode, string> = {
   AI_REQUEST_FAILED: "تعذر تنفيذ تحليل الذكاء الاصطناعي.",
   AI_INVALID_RESPONSE: "استجابة نموذج الذكاء الاصطناعي غير صالحة.",
   NO_SIGNAL: "لم ينتج التحليل اتجاه شراء أو بيع صالحًا.",
-  LOW_CONFIDENCE: "ثقة التحليل أقل من الحد البرمجي المحدد.",
 };
 
 export class SignalAnalysisError extends Error {

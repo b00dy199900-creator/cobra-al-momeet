@@ -104,15 +104,23 @@ describe("analyzeMarketSignal (LLM mocked; synthetic candle data only)", () => {
     await expectSignalError(analyzeMarketSignal(syntheticRequest()), "AI_INVALID_RESPONSE");
   });
 
-  it("rejects low-confidence and out-of-range results", async () => {
+  it("accepts low descriptive confidence but rejects confidence outside the range", async () => {
     mockModelResponse(
-      JSON.stringify({ decision: "SELL", confidence: 0.54, rationale: "Synthetic test." }),
+      JSON.stringify({ decision: "SELL", confidence: 0.12, rationale: "Weak but reasonable bearish bias." }),
     );
-    await expectSignalError(analyzeMarketSignal(syntheticRequest()), "LOW_CONFIDENCE");
+    const result = await analyzeMarketSignal(syntheticRequest());
+    expect(result.direction).toBe("SELL");
+    expect(result.confidence).toBe(0.12);
 
     invokeLLMMock.mockClear();
     mockModelResponse(
       JSON.stringify({ decision: "SELL", confidence: 1.4, rationale: "Synthetic test." }),
+    );
+    await expectSignalError(analyzeMarketSignal(syntheticRequest()), "AI_INVALID_RESPONSE");
+
+    invokeLLMMock.mockClear();
+    mockModelResponse(
+      JSON.stringify({ decision: "BUY", confidence: -0.01, rationale: "Out of range." }),
     );
     await expectSignalError(analyzeMarketSignal(syntheticRequest()), "AI_INVALID_RESPONSE");
   });
