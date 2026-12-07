@@ -9,6 +9,7 @@ RUN pnpm install --frozen-lockfile
 
 COPY . .
 RUN pnpm build
+RUN pnpm exec expo export --platform web --output-dir dist/web
 
 ENV NODE_ENV=production
 EXPOSE 3000

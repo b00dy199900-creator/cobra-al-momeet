@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import { createServer } from "http";
+import path from "node:path";
 import { createExpressMiddleware } from "@trpc/server/adapters/express";
 import { registerOAuthRoutes } from "./oauth";
 import { registerStorageProxy } from "./storageProxy";
@@ -37,6 +38,14 @@ async function startServer() {
       createContext,
     }),
   );
+
+  const webDist = path.resolve(process.cwd(), "dist/web");
+  app.use(express.static(webDist));
+  app.get("*", (_req, res, next) => {
+    res.sendFile(path.join(webDist, "index.html"), (error) => {
+      if (error) next(error);
+    });
+  });
 
   const port = parseInt(process.env.PORT || "3000");
   server.listen(port, () => {
