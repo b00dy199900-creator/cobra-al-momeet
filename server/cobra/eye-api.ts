@@ -3,6 +3,7 @@ import express, { type Express, type Request } from "express";
 import { z } from "zod";
 
 import * as db from "../db";
+import { sdk } from "../_core/sdk";
 import { sanitizeEyeResult } from "./analysis-result";
 import { authenticateTelegramDevice, redeemTelegramPairingCode, revokeTelegramDevice } from "./telegram-pairing";
 import { sendEyeSummaryToTelegram } from "./telegram-bot";
@@ -19,6 +20,21 @@ const resultBody = z.object({
   modelVersion: z.string().max(128),
   chartMatch: z.literal("matched"),
 }).strict();
+const controlActionBody = z.object({ action: z.enum(["start", "stop"]) }).strict();
+const heartbeatBody = z.object({ captureState: z.enum(["idle", "capturing"]) }).strict();
+const ackBody = z.object({ status: z.enum(["started", "stopped", "cancelled", "failed"]) }).strict();
+const CONTROL_TTL_MS = 60_000;
+const controlRates = new Map<string, { start: number; count: number }>();
+
+function allowControlRate(key: string, max: number): boolean {
+  const now = Date.now();
+  for (const [candidate, entry] of controlRates) if (now - entry.start > 60_000) controlRates.delete(candidate);
+  const current = controlRates.get(key);
+  if (!current || now - current.start >= 60_000) { controlRates.set(key, { start: now, count: 1 }); return true; }
+  if (current.count >= max) return false;
+  current.count++;
+  return true;
+}
 
 const PAIR_RATE_WINDOW_MS = 15 * 60 * 1000;
 const PAIR_RATE_MAX = 20;
@@ -145,6 +161,74 @@ export function registerEyeApi(app: Express): void {
     } catch {
       return safeUnavailable(res);
     }
+  });
+
+  const requireAdmin = async (req: Request, res: express.Response): Promise<boolean> => {
+    try {
+      const user = await sdk.authenticateRequest(req);
+      if (user.role !== "admin") { res.status(403).json({ error: "forbidden" }); return false; }
+      return true;
+    } catch { res.status(401).json({ error: "unauthorized" }); return false; }
+  };
+  const requireDevice = async (req: Request, res: express.Response) => {
+    try {
+      const session = await authenticateTelegramDevice(req.header("authorization"));
+      if (!session || session.telegramUserId !== "6460373347") { res.status(401).json({ error: "unauthorized" }); return undefined; }
+      return session;
+    } catch { safeUnavailable(res); return undefined; }
+  };
+
+  router.get("/control/status", async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    try { return res.json(await db.getEyeControlStatus()); } catch { return safeUnavailable(res); }
+  });
+
+  router.get("/control/results", async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    try {
+      const results = await db.getRecentEyeAnalysisResults(20);
+      return res.json({ results: results.map((result) => ({ ...result, verification: "reported/unverified" })) });
+    } catch { return safeUnavailable(res); }
+  });
+
+  router.post("/control/command", async (req, res) => {
+    if (!(await requireAdmin(req, res))) return;
+    if (!allowControlRate(`admin:${req.ip || "unknown"}`, 10)) return res.status(429).json({ error: "rate_limited" });
+    const parsed = controlActionBody.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_command" });
+    try {
+      const command = await db.createEyeControlCommand(crypto.randomUUID(), parsed.data.action, new Date(), CONTROL_TTL_MS);
+      if (!command) return res.status(409).json({ error: "command_pending" });
+      return res.status(201).json(command);
+    } catch { return safeUnavailable(res); }
+  });
+
+  router.post("/control/heartbeat", async (req, res) => {
+    const session = await requireDevice(req, res);
+    if (!session) return;
+    if (!allowControlRate(`device:${session.telegramUserId}`, 30)) return res.status(429).json({ error: "rate_limited" });
+    const parsed = heartbeatBody.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_heartbeat" });
+    try { await db.updateEyeHeartbeat(session.telegramUserId, parsed.data.captureState); return res.json({ ok: true }); } catch { return safeUnavailable(res); }
+  });
+
+  router.get("/control/command", async (req, res) => {
+    const session = await requireDevice(req, res);
+    if (!session) return;
+    if (!allowControlRate(`poll:${session.telegramUserId}`, 30)) return res.status(429).json({ error: "rate_limited" });
+    try { return res.json({ command: await db.consumeEyeControlCommand() }); } catch { return safeUnavailable(res); }
+  });
+
+  router.post("/control/command/:id/ack", async (req, res) => {
+    const session = await requireDevice(req, res);
+    if (!session) return;
+    if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) return res.status(400).json({ error: "invalid_command_id" });
+    const parsed = ackBody.safeParse(req.body);
+    if (!parsed.success) return res.status(400).json({ error: "invalid_acknowledgement" });
+    try {
+      const acknowledged = await db.acknowledgeEyeControlCommand(req.params.id, parsed.data.status);
+      return acknowledged ? res.json({ acknowledged: true }) : res.status(404).json({ error: "command_unavailable" });
+    } catch { return safeUnavailable(res); }
   });
 
   app.use("/api/eye", router);

@@ -34,6 +34,14 @@ export default function TabLayout() {
           tabBarIcon: ({ color }) => <IconSymbol size={25} name="eye.fill" color={color} />,
         }}
       />
+      <Tabs.Screen
+        name="control"
+        options={{
+          title: "التحكم",
+          href: Platform.OS === "web" ? undefined : null,
+          tabBarIcon: ({ color }) => <IconSymbol size={25} name="paperplane.fill" color={color} />,
+        }}
+      />
     </Tabs>
   );
 }

@@ -8,6 +8,10 @@ const TOKEN_KEY = "cobra_eye_device_token_v1";
 
 export type TelegramLinkStatus = "linked" | "unlinked" | "unavailable";
 
+export type EyeCaptureState = "idle" | "capturing";
+export type EyeControlCommand = { id: string; action: "start" | "stop"; expiresAt: string };
+export type EyeCommandAckStatus = "started" | "stopped" | "cancelled" | "failed";
+
 function apiUrl(path: string): string {
   const baseUrl = getApiBaseUrl();
   if (!baseUrl) throw new Error("عنوان خدمة التطبيق غير مهيأ.");
@@ -31,6 +35,58 @@ function requireAndroid(): void {
 async function getToken(): Promise<string | null> {
   requireAndroid();
   return SecureStore.getItemAsync(TOKEN_KEY);
+}
+
+async function deviceControlRequest(path: string, init: RequestInit = {}): Promise<Response> {
+  const token = await getToken();
+  if (!token) throw new Error("اربط الهاتف بحساب Telegram أولًا.");
+  const response = await fetchWithTimeout(apiUrl(`/control${path}`), {
+    ...init,
+    headers: { ...init.headers, Authorization: `Bearer ${token}`, ...(init.body ? { "content-type": "application/json" } : {}) },
+  });
+  if (response.status === 401) {
+    await SecureStore.deleteItemAsync(TOKEN_KEY);
+    throw new Error("انتهى ربط الهاتف أو أُلغي؛ اربطه مجددًا من Telegram.");
+  }
+  return response;
+}
+
+async function requireOk(response: Response, operation: string): Promise<void> {
+  if (!response.ok) throw new Error(`${operation} (HTTP ${response.status}).`);
+}
+
+export async function sendEyeControlHeartbeat(captureState: EyeCaptureState): Promise<void> {
+  const response = await deviceControlRequest("/heartbeat", {
+    method: "POST",
+    body: JSON.stringify({ captureState }),
+  });
+  await requireOk(response, "تعذر إرسال نبضة الجهاز");
+}
+
+export async function getEyeControlCommand(): Promise<EyeControlCommand | null> {
+  const response = await deviceControlRequest("/command");
+  await requireOk(response, "تعذر قراءة أوامر التحكم");
+  const data = (await response.json()) as { command?: unknown };
+  if (data.command == null) return null;
+  if (typeof data.command !== "object") throw new Error("استجابة أمر التحكم غير صالحة.");
+  const command = data.command as { id?: unknown; action?: unknown; expiresAt?: unknown };
+  if (
+    typeof command.id !== "string" ||
+    (command.action !== "start" && command.action !== "stop") ||
+    typeof command.expiresAt !== "string" ||
+    Number.isNaN(Date.parse(command.expiresAt))
+  ) {
+    throw new Error("استجابة أمر التحكم غير صالحة.");
+  }
+  return { id: command.id, action: command.action, expiresAt: command.expiresAt };
+}
+
+export async function acknowledgeEyeControlCommand(id: string, status: EyeCommandAckStatus): Promise<void> {
+  const response = await deviceControlRequest(`/command/${encodeURIComponent(id)}/ack`, {
+    method: "POST",
+    body: JSON.stringify({ status }),
+  });
+  await requireOk(response, "تعذر تأكيد تنفيذ الأمر");
 }
 
 export async function pairEyeWithTelegram(code: string): Promise<void> {

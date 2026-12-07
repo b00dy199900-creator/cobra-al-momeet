@@ -20,9 +20,12 @@ import EyeCaptureModule from "@/modules/eye-capture/src/EyeCaptureModule";
 import type { EyeAnalysisResult, EyeModelStatus } from "@/modules/eye-capture/src/EyeCapture.types";
 import { getApiBaseUrl } from "@/constants/oauth";
 import {
+  acknowledgeEyeControlCommand,
   deliverEyeSummary,
+  getEyeControlCommand,
   getEyeTelegramLinkStatus,
   pairEyeWithTelegram,
+  sendEyeControlHeartbeat,
   unlinkEyeFromTelegram,
   type TelegramLinkStatus,
 } from "@/lib/eye-telegram";
@@ -149,6 +152,74 @@ export default function HomeScreen() {
       analysisSubscription.remove();
     };
   }, []);
+
+  useEffect(() => {
+    if (Platform.OS !== "android" || telegramLinkStatus !== "linked") return;
+    let foreground = AppState.currentState === "active";
+    let running = false;
+    let alive = true;
+
+    const runControlCycle = async () => {
+      if (!alive || !foreground || running) return;
+      running = true;
+      try {
+        const active = (await EyeCaptureModule.getStatus()).active;
+        if (!alive || !foreground) return;
+        await sendEyeControlHeartbeat(active ? "capturing" : "idle");
+        const command = await getEyeControlCommand();
+        if (!command) return;
+        if (Date.parse(command.expiresAt) <= Date.now()) return;
+        if (!alive || !foreground || Platform.OS !== "android") {
+          await acknowledgeEyeControlCommand(command.id, "cancelled");
+          return;
+        }
+
+        try {
+          if (command.action === "start") {
+            if (!(await EyeCaptureModule.getStatus()).active) {
+              let permission = await Notifications.getPermissionsAsync();
+              if (!permission.granted) permission = await Notifications.requestPermissionsAsync();
+              if (!permission.granted) throw new Error("يلزم السماح بالإشعارات لعرض تنبيه واضح أثناء الالتقاط.");
+              await EyeCaptureModule.startCapture();
+            }
+            if (!alive || !foreground) {
+              await EyeCaptureModule.stopCapture();
+              await acknowledgeEyeControlCommand(command.id, "cancelled");
+              return;
+            }
+            setCaptureState("capturing");
+            await acknowledgeEyeControlCommand(command.id, "started");
+          } else {
+            if ((await EyeCaptureModule.getStatus()).active) await EyeCaptureModule.stopCapture();
+            setCaptureState("idle");
+            await acknowledgeEyeControlCommand(command.id, "stopped");
+          }
+        } catch (error) {
+          const message = error instanceof Error ? error.message : "فشل تنفيذ أمر التحكم.";
+          const denied = /cancel|denied|رفض|إلغاء|permission/i.test(message);
+          setCaptureState(command.action === "start" ? "idle" : "error");
+          await acknowledgeEyeControlCommand(command.id, denied ? "cancelled" : "failed");
+          if (alive && foreground) Alert.alert("تعذر تنفيذ أمر العين", message);
+        }
+      } catch (error) {
+        if (alive && foreground) console.warn("Eye control polling failed:", error);
+      } finally {
+        running = false;
+      }
+    };
+
+    const appStateSubscription = AppState.addEventListener("change", (state) => {
+      foreground = state === "active";
+      if (foreground) void runControlCycle();
+    });
+    const timer = setInterval(() => void runControlCycle(), 4_500);
+    if (foreground) void runControlCycle();
+    return () => {
+      alive = false;
+      clearInterval(timer);
+      appStateSubscription.remove();
+    };
+  }, [telegramLinkStatus]);
 
   const toggleCapture = async () => {
     if (Platform.OS !== "android") {

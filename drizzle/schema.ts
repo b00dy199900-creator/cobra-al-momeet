@@ -1,4 +1,4 @@
-import { double, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
+import { double, index, int, mysqlEnum, mysqlTable, text, timestamp, varchar } from "drizzle-orm/mysql-core";
 
 /**
  * Core user table backing auth flow.
@@ -40,7 +40,21 @@ export const telegramDeviceSessions = mysqlTable("telegram_device_sessions", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   expiresAt: timestamp("expiresAt").notNull(),
   revokedAt: timestamp("revokedAt"),
+  lastSeenAt: timestamp("lastSeenAt"),
+  captureState: mysqlEnum("captureState", ["idle", "capturing"]).default("idle").notNull(),
 });
+
+/** Short-lived START/STOP requests; no screenshot, image, or market feed is persisted. */
+export const eyeControlCommands = mysqlTable("eye_control_commands", {
+  id: varchar("id", { length: 36 }).primaryKey(),
+  telegramUserId: varchar("telegramUserId", { length: 32 }).notNull(),
+  action: mysqlEnum("action", ["start", "stop"]).notNull(),
+  status: mysqlEnum("status", ["pending", "delivered", "started", "stopped", "cancelled", "failed", "expired"]).default("pending").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  expiresAt: timestamp("expiresAt").notNull(),
+  deliveredAt: timestamp("deliveredAt"),
+  acknowledgedAt: timestamp("acknowledgedAt"),
+}, (table) => ({ userCreatedIdx: index("eye_control_commands_user_created_idx").on(table.telegramUserId, table.createdAt) }));
 
 /** Stores only validated analysis summaries and delivery state; never images or candle data. */
 export const eyeAnalysisResults = mysqlTable("eye_analysis_results", {
