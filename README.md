@@ -1,6 +1,6 @@
 # Cobra Al-Momeet ونسخة Android المستقلة
 
-هذا المستودع يضم تطبيق Expo/React Native وخادمه الحاليين، ويحتوي أيضًا مجلد `android/` كمصدر تطبيق Android أصلي مستقل (Kotlin) للإصدار 0.3.0. إضافة تطبيق Android لا تستبدل تطبيق Expo. التطبيق لا يتصل بحساب تداول ولا ينفذ صفقات.
+هذا المستودع يضم تطبيق Expo/React Native وخادمه الحاليين، ويحتوي أيضًا مجلد `android/` كمصدر تطبيق Android أصلي مستقل (Kotlin). نسخة Android الحالية 0.3.1 (versionCode 4). إضافة تطبيق Android لا تستبدل تطبيق Expo. التطبيق لا يتصل بحساب تداول ولا ينفذ صفقات.
 
 ## تحليل الشاشة
 
@@ -12,20 +12,20 @@
 
 ## بناء تطبيق Android
 
-يتطلب Android SDK Platform 35 وBuild Tools 35.0.0 وJDK 17+. لبناء النسخة الافتراضية:
+يتطلب Android SDK Platform 35 وBuild Tools 35.0.0 وJDK 17+. `assembleDebug` للتطوير فقط؛ لبناء APK Release موقع، وفّر متغيرات البيئة الأربعة التالية من مخزن أسرار محلي: `ANDROID_RELEASE_STORE_FILE` و`ANDROID_RELEASE_STORE_PASSWORD` و`ANDROID_RELEASE_KEY_ALIAS` و`ANDROID_RELEASE_KEY_PASSWORD`، ثم شغّل:
 
 ```bash
 cd android
-./gradlew assembleDebug
+./gradlew assembleRelease
 ```
 
 يُستخدم عنوان API الافتراضي `https://signalai-6wojkjdh.manus.space`. لتوجيه البناء إلى خادم آخر، مرّر عنوان HTTPS فقط، بلا مفتاح أو بيانات اعتماد:
 
 ```bash
-./gradlew assembleDebug -PSCREENAI_API_BASE_URL=https://api.example.com
+./gradlew assembleRelease -PSCREENAI_API_BASE_URL=https://api.example.com
 ```
 
-تظل الخدمة غير جاهزة ما لم يكن العنوان يشير إلى خادم يشغّل المسارين أعلاه. ملف APK الناتج يكون تحت `android/app/build/outputs/apk/debug/`؛ نواتج البناء وملف APK غير متضمنة في Git.
+تظل الخدمة غير جاهزة ما لم يكن العنوان يشير إلى خادم يشغّل المسارين أعلاه. ملف Release الناتج هو `android/app/build/outputs/apk/release/app-release.apk`. لا ترفع keystore أو كلمات المرور إلى GitHub؛ احتفظ بنسخة آمنة لأن تحديثات التطبيق يجب أن تستخدم مفتاح التوقيع نفسه. نواتج البناء غير متضمنة في Git.
 
 ## فحوص مشروع الخادم
 

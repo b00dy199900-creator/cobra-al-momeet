@@ -33,9 +33,17 @@ cd android
 ./gradlew assembleDebug
 ```
 
-يُبنى التطبيق افتراضيًا بعنوان `https://signalai-6wojkjdh.manus.space`. لتوجيهه إلى خادم آخر يشغّل `/api/screen/status` و`/api/screen/analyze`، مرّر عنوان HTTPS عند البناء: `./gradlew assembleDebug -PSCREENAI_API_BASE_URL=https://api.example.com`. هذا عنوان عام غير سري؛ لا تمرر مفتاح Gemini هنا.
+لإنشاء APK **Release موقع وجاهز للتثبيت**، ضَع متغيرات البيئة `ANDROID_RELEASE_STORE_FILE` و`ANDROID_RELEASE_STORE_PASSWORD` و`ANDROID_RELEASE_KEY_ALIAS` و`ANDROID_RELEASE_KEY_PASSWORD` من مخزن أسرار محلي، ثم نفّذ:
 
-ملف APK الناتج: `app/build/outputs/apk/debug/app-debug.apk`. لا يمكن تأكيد التوافق مع الهاتف دون اختباره عليه.
+```bash
+./gradlew assembleRelease
+```
+
+الإصدار الحالي `0.3.1` (versionCode 4)، ويظهر الناتج في `app/build/outputs/apk/release/app-release.apk`. ملفات keystore وكلمات المرور مستبعدة من Git؛ لا ترفعها إلى المستودع. احتفظ بنسخة احتياطية آمنة من مفتاح التوقيع وكلمة مروره: كل تحديث لاحق يجب أن يُوقّع بالمفتاح نفسه. APK جديد الموقع بمفتاح مختلف لا يحدّث نسخة مثبتة بمفتاح آخر؛ قد يلزم حذف النسخة القديمة أولًا، ما يمسح بياناتها.
+
+يُبنى التطبيق افتراضيًا بعنوان `https://signalai-6wojkjdh.manus.space`. لتوجيهه إلى خادم آخر يشغّل `/api/screen/status` و`/api/screen/analyze`، مرّر عنوان HTTPS عند البناء، مثل `-PSCREENAI_API_BASE_URL=https://api.example.com`. هذا عنوان عام غير سري؛ لا تمرر مفتاح Gemini هنا.
+
+`assembleDebug` مخصص للتطوير فقط؛ لا تستخدم ملف Debug كتوزيعة Release. لا يمكن تأكيد التوافق على كل هاتف دون اختباره عليه.
 
 ## السلامة
 
