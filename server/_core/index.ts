@@ -11,6 +11,7 @@ import { createCorsMiddleware } from "./cors";
 import { clearLegacySessionCookie } from "./cookies";
 import { startTelegramBot } from "../cobra/telegram-bot";
 import { registerEyeApi } from "../cobra/eye-api";
+import { registerScreenCloudApi } from "../market/cloudVision";
 
 async function startServer() {
   const app = express();
@@ -20,6 +21,10 @@ async function startServer() {
   app.use(clearLegacySessionCookie());
 
   registerEyeApi(app);
+
+  // Cloud chart endpoints must be registered before the general-purpose parser.
+  // 700 KB accommodates a 512 KB JPEG encoded as base64 plus JSON overhead.
+  registerScreenCloudApi(app);
 
   app.use(express.json({ limit: "50mb" }));
   app.use(express.urlencoded({ limit: "50mb", extended: true }));
