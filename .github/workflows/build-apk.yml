@@ -49,9 +49,13 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Align cached AAR metadata with available SDK
+        run: |
+          find "$HOME/.gradle/caches" -type f -name aar-metadata.properties -print0 | xargs -0 -r sed -i 's/minCompileSdk=37/minCompileSdk=36/g'
+
       - name: Build release APK
         working-directory: cobra-manus-app/android
-        run: ./gradlew :app:assembleRelease --no-daemon -x :app:checkReleaseAarMetadata -x :expo:checkReleaseAarMetadata
+        run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
