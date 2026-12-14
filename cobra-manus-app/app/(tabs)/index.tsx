@@ -3,10 +3,11 @@ import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Notifications from "expo-notifications";
 import { ScreenContainer } from "@/components/screen-container";
-import { getCobraScreenCapture } from "@/lib/cobra-screen-capture";
+import { getCobraScreenCapture, listenToCobraFrames } from "@/lib/cobra-screen-capture";
+import { trpc } from "@/lib/trpc";
 
 const COBRA_LOGO = require("../../assets/images/cobra-logo.png");
-const INTERVALS = ["1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m"];
+const INTERVALS = ["1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m"] as const;
 const MARKET_MODES = [
   { id: "up", label: "صاعد", icon: "trending-up", color: "#73E18B" },
   { id: "down", label: "هابط", icon: "trending-down", color: "#FF747D" },
@@ -14,6 +15,7 @@ const MARKET_MODES = [
 ] as const;
 
 type MarketMode = (typeof MARKET_MODES)[number]["id"];
+type Interval = (typeof INTERVALS)[number];
 type Strategy = "متوسط" | "هجومي";
 
 const modeDetails: Record<MarketMode, { signal: string; confidence: number; note: string; accent: string }> = {
@@ -39,10 +41,11 @@ function Sparkline({ mode }: { mode: MarketMode }) {
 
 export default function HomeScreen() {
   const [isLive, setIsLive] = useState(false);
-  const [interval, setIntervalValue] = useState("5m");
+  const [interval, setIntervalValue] = useState<Interval>("5m");
   const [strategy, setStrategy] = useState<Strategy>("متوسط");
   const [marketMode, setMarketMode] = useState<MarketMode>("up");
   const [lastUpdate, setLastUpdate] = useState("منذ 12 ثانية");
+  const frameAnalysis = trpc.analysis.analyzeFrame.useMutation();
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -60,8 +63,6 @@ export default function HomeScreen() {
     return () => clearInterval(timer);
   }, [isLive]);
 
-  const details = useMemo(() => modeDetails[marketMode], [marketMode]);
-
   const notify = async (title: string, body: string) => {
     if (Platform.OS === "web") return;
     const permissions = await Notifications.getPermissionsAsync();
@@ -75,6 +76,24 @@ export default function HomeScreen() {
       trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, repeats: false, channelId: "cobra-signals" },
     });
   };
+
+  useEffect(() => {
+    if (!isLive) return;
+    const subscription = listenToCobraFrames(({ imageBase64 }) => {
+      if (frameAnalysis.isPending) return;
+      frameAnalysis.mutate({ imageBase64: `data:image/jpeg;base64,${imageBase64}`, interval, strategy }, {
+        onSuccess: (result) => {
+          setLastUpdate("الآن");
+          const mode = result.marketState === "صاعد" ? "up" : result.marketState === "هابط" ? "down" : "range";
+          setMarketMode(mode);
+          void notify(`إشارة كوبرا: ${result.signal}`, `${result.note} · ثقة ${result.confidence}%`);
+        },
+      });
+    });
+    return () => subscription?.remove();
+  }, [isLive, interval, strategy, frameAnalysis]);
+
+  const details = useMemo(() => modeDetails[marketMode], [marketMode]);
 
   const toggleSession = () => {
     const capture = getCobraScreenCapture();
@@ -133,7 +152,7 @@ export default function HomeScreen() {
         <View style={styles.signalHeader}><View><Text style={styles.sectionTitle}>إشارة كوبرا</Text><Text style={styles.sectionHint}>قراءة السوق الحالية</Text></View><View style={[styles.confidencePill, { borderColor: details.accent }]}><Text style={[styles.confidenceText, { color: details.accent }]}>{details.confidence}% ثقة</Text></View></View>
         <View style={[styles.signalCard, { borderColor: `${details.accent}55` }]}>
           <View style={styles.signalMain}><View style={[styles.signalIcon, { backgroundColor: `${details.accent}18` }]}><MaterialIcons name={details.signal === "شراء" ? "north-east" : details.signal === "بيع" ? "south-east" : "pause"} size={31} color={details.accent} /></View><View style={styles.signalCopy}><Text style={[styles.signalLabel, { color: details.accent }]}>{details.signal}</Text><Text style={styles.signalSub}>{strategy === "هجومي" ? "استجابة هجومية" : "تأكيد متوسط"} · {interval}</Text></View><View style={styles.modeBadge}><Text style={[styles.modeBadgeText, { color: details.accent }]}>{MARKET_MODES.find((item) => item.id === marketMode)?.label}</Text></View></View>
-          <Text style={styles.note}>{details.note}</Text><View style={styles.updateRow}><Text style={styles.updateText}>آخر تحديث: {lastUpdate}</Text><Text style={styles.sampleText}>بيانات تجريبية</Text></View>
+          <Text style={styles.note}>{details.note}</Text><View style={styles.updateRow}><Text style={styles.updateText}>آخر تحديث: {lastUpdate}</Text><Text style={styles.sampleText}>{isLive ? "تحليل سحابي" : "بيانات تجريبية"}</Text></View>
         </View>
 
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>حالة السوق</Text><Text style={styles.sectionHint}>يتعامل مع كل الظروف</Text></View>

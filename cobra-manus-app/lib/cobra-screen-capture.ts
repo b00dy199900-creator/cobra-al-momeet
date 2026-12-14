@@ -5,7 +5,7 @@ type CaptureModule = {
   startCapture: () => Promise<void>;
   stopCapture: () => Promise<void>;
   getStatus: () => Promise<CaptureStatus>;
-  addListener?: (event: string, listener: (event: { state: string; reason?: string }) => void) => { remove: () => void };
+  addListener?: (event: string, listener: (event: never) => void) => { remove: () => void };
 };
 
 let cached: CaptureModule | null | undefined;
@@ -22,4 +22,9 @@ export function getCobraScreenCapture(): CaptureModule | null {
     cached = null;
   }
   return cached;
+}
+
+export function listenToCobraFrames(listener: (event: { imageBase64: string; capturedAt: string }) => void) {
+  const capture = getCobraScreenCapture();
+  return capture?.addListener?.("onCaptureFrame", listener);
 }

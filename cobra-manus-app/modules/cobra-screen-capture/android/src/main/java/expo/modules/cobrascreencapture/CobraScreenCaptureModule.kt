@@ -14,7 +14,7 @@ class CobraScreenCaptureModule : Module() {
 
   override fun definition() = ModuleDefinition {
     Name("CobraScreenCapture")
-    Events("onCaptureState")
+    Events("onCaptureState", "onCaptureFrame")
 
     OnCreate {
       CobraScreenCaptureService.stateEmitter = { state, reason ->
@@ -22,12 +22,16 @@ class CobraScreenCaptureModule : Module() {
         if (reason != null) payload["reason"] = reason
         sendEvent("onCaptureState", payload)
       }
+      CobraScreenCaptureService.frameEmitter = { imageBase64, capturedAt ->
+        sendEvent("onCaptureFrame", mapOf("imageBase64" to imageBase64, "capturedAt" to capturedAt))
+      }
     }
 
     OnDestroy {
       pendingStart?.reject("E_MODULE_DESTROYED", "تم إغلاق وحدة الالتقاط قبل اكتمال الإذن.", null)
       pendingStart = null
       CobraScreenCaptureService.stateEmitter = null
+      CobraScreenCaptureService.frameEmitter = null
     }
 
     AsyncFunction("startCapture") { promise: Promise ->

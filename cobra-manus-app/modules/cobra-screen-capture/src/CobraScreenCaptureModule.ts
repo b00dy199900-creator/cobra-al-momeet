@@ -1,7 +1,7 @@
 import { NativeModule, requireNativeModule } from "expo";
 import type { CaptureStatus, CobraScreenCaptureEvents } from "./CobraScreenCapture.types";
 
-export type { CaptureState, CaptureStateEvent, CaptureStatus } from "./CobraScreenCapture.types";
+export type { CaptureState, CaptureStateEvent, CaptureFrameEvent, CaptureStatus } from "./CobraScreenCapture.types";
 
 declare class CobraScreenCaptureModule extends NativeModule<CobraScreenCaptureEvents> {
   startCapture(): Promise<void>;

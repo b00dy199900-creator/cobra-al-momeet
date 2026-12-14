@@ -4,19 +4,22 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
-import android.content.Context
 import android.content.Intent
 import android.content.res.Resources
+import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.hardware.display.DisplayManager
 import android.hardware.display.VirtualDisplay
+import android.media.Image
 import android.media.ImageReader
 import android.media.projection.MediaProjection
 import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import android.os.IBinder
+import android.util.Base64
 import androidx.core.app.NotificationCompat
+import java.io.ByteArrayOutputStream
 
 class CobraScreenCaptureService : Service() {
   private var projection: MediaProjection? = null
@@ -24,6 +27,7 @@ class CobraScreenCaptureService : Service() {
   private var imageReader: ImageReader? = null
   private var worker: HandlerThread? = null
   private var handler: Handler? = null
+  private var lastFrameAt = 0L
 
   override fun onCreate() {
     super.onCreate()
@@ -60,8 +64,11 @@ class CobraScreenCaptureService : Service() {
       imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
       imageReader?.setOnImageAvailableListener({ reader ->
         reader.acquireLatestImage()?.use { image ->
-          // المرحلة التالية ستضغط الإطار وترسله لعقد التحليل السحابي بشكل متحكم.
-          // عدم الاحتفاظ بالصور هنا يمنع تراكم الذاكرة على أجهزة 8GB مثل HOT 40 Pro.
+          val now = System.currentTimeMillis()
+          if (now - lastFrameAt < FRAME_INTERVAL_MS) return@setOnImageAvailableListener
+          val encoded = encodeJpeg(image) ?: return@setOnImageAvailableListener
+          lastFrameAt = now
+          frameEmitter?.invoke(encoded, now.toString())
         }
       }, handler)
       virtualDisplay = projection?.createVirtualDisplay(
@@ -76,11 +83,33 @@ class CobraScreenCaptureService : Service() {
     }
   }
 
+  private fun encodeJpeg(image: Image): String? {
+    return try {
+      val plane = image.planes.firstOrNull() ?: return null
+      val pixelStride = plane.pixelStride
+      val rowStride = plane.rowStride
+      if (pixelStride <= 0) return null
+      val rowPadding = rowStride - pixelStride * image.width
+      val paddedWidth = image.width + rowPadding / pixelStride
+      val bitmap = Bitmap.createBitmap(paddedWidth, image.height, Bitmap.Config.ARGB_8888)
+      bitmap.copyPixelsFromBuffer(plane.buffer)
+      val cropped = if (paddedWidth != image.width) Bitmap.createBitmap(bitmap, 0, 0, image.width, image.height) else bitmap
+      val output = ByteArrayOutputStream()
+      cropped.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, output)
+      if (cropped !== bitmap) cropped.recycle()
+      bitmap.recycle()
+      Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
+    } catch (_: Exception) {
+      null
+    }
+  }
+
   private fun stopCapture(reason: String) {
     virtualDisplay?.release(); virtualDisplay = null
     imageReader?.close(); imageReader = null
     projection?.stop(); projection = null
     worker?.quitSafely(); worker = null; handler = null
+    lastFrameAt = 0L
     if (isRunning) stateEmitter?.invoke("stopped", reason)
     isRunning = false
     stopForeground(STOP_FOREGROUND_REMOVE)
@@ -115,7 +144,10 @@ class CobraScreenCaptureService : Service() {
     const val EXTRA_RESULT_DATA = "cobra_result_data"
     const val CHANNEL_ID = "cobra-screen-capture"
     const val NOTIFICATION_ID = 8108
+    const val FRAME_INTERVAL_MS = 15_000L
+    const val JPEG_QUALITY = 40
     @Volatile var isRunning: Boolean = false
     @Volatile var stateEmitter: ((String, String?) -> Unit)? = null
+    @Volatile var frameEmitter: ((String, String) -> Unit)? = null
   }
 }

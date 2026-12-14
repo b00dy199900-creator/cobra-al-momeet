@@ -5,6 +5,11 @@ export type CaptureStateEvent = {
   reason?: string;
 };
 
+export type CaptureFrameEvent = {
+  imageBase64: string;
+  capturedAt: string;
+};
+
 export type CaptureStatus = {
   active: boolean;
   supported: boolean;
@@ -12,4 +17,5 @@ export type CaptureStatus = {
 
 export type CobraScreenCaptureEvents = {
   onCaptureState: (event: CaptureStateEvent) => void;
+  onCaptureFrame: (event: CaptureFrameEvent) => void;
 };
