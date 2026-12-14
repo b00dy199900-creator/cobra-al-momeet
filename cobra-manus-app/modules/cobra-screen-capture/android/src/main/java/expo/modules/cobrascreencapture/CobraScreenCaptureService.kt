@@ -47,6 +47,15 @@ class CobraScreenCaptureService : Service() {
       return START_NOT_STICKY
     }
     try {
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        startForeground(
+          NOTIFICATION_ID,
+          buildNotification(),
+          ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+        )
+      } else {
+        startForeground(NOTIFICATION_ID, buildNotification())
+      }
       startProjection(resultCode, resultData)
     } catch (_: Throwable) {
       stopCapture("capture_start_failed")
@@ -60,15 +69,6 @@ class CobraScreenCaptureService : Service() {
       val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
       projection = manager.getMediaProjection(resultCode, resultData)
         ?: throw IllegalStateException("MediaProjection غير متاحة بعد منح الإذن")
-      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-        startForeground(
-          NOTIFICATION_ID,
-          buildNotification(),
-          ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
-        )
-      } else {
-        startForeground(NOTIFICATION_ID, buildNotification())
-      }
       val metrics = Resources.getSystem().displayMetrics
       val sourceWidth = metrics.widthPixels.coerceAtLeast(320)
       val sourceHeight = metrics.heightPixels.coerceAtLeast(320)
