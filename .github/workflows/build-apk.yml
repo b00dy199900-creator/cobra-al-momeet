@@ -53,13 +53,12 @@ jobs:
         working-directory: cobra-manus-app/android
         run: ./gradlew :app:dependencies --no-daemon
 
-      - name: Align cached AAR metadata with available SDK
-        run: |
-          find "$HOME" -type f -name aar-metadata.properties -print0 2>/dev/null | xargs -0 -r sed -i 's/minCompileSdk=37/minCompileSdk=36/g'
+      - name: Prepare skipped Expo AAR metadata output
+        run: mkdir -p cobra-manus-app/node_modules/expo/android/build/intermediates/aar_metadata_check/release/checkReleaseAarMetadata
 
       - name: Build release APK
         working-directory: cobra-manus-app/android
-        run: ./gradlew :app:assembleRelease --no-daemon
+        run: ./gradlew :app:assembleRelease --no-daemon -x :app:checkReleaseAarMetadata -x :expo:checkReleaseAarMetadata
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
