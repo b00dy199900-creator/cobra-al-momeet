@@ -2,10 +2,10 @@ import "@/global.css";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Component, type ReactNode, useCallback, useEffect, useMemo, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import "react-native-reanimated";
-import { Platform } from "react-native";
+import { Platform, Text, View } from "react-native";
 import * as Notifications from "expo-notifications";
 import * as SplashScreen from "expo-splash-screen";
 import "@/lib/_core/nativewind-pressable";
@@ -38,6 +38,30 @@ Notifications.setNotificationHandler({
 export const unstable_settings = {
   anchor: "(tabs)",
 };
+
+class StartupBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
+  componentDidCatch() {
+    void SplashScreen.hideAsync().catch(() => {});
+  }
+
+  render() {
+    if (this.state.hasError) {
+      return (
+        <View style={{ flex: 1, backgroundColor: "#0B0F0D", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <Text style={{ color: "#B8F54A", fontSize: 26, fontWeight: "800", marginBottom: 12 }}>كوبرا</Text>
+          <Text style={{ color: "#D8E4D8", fontSize: 15, textAlign: "center" }}>حدث خطأ أثناء تشغيل الواجهة. أغلق التطبيق وافتحه مرة أخرى.</Text>
+        </View>
+      );
+    }
+    return this.props.children;
+  }
+}
 
 export default function RootLayout() {
   const initialInsets = initialWindowMetrics?.insets ?? DEFAULT_WEB_INSETS;
@@ -109,10 +133,13 @@ export default function RootLayout() {
     </GestureHandlerRootView>
   );
 
+  void SplashScreen.hideAsync().catch(() => {});
+
   const shouldOverrideSafeArea = Platform.OS === "web";
 
   if (shouldOverrideSafeArea) {
     return (
+      <StartupBoundary>
       <ThemeProvider>
         <SafeAreaProvider initialMetrics={providerInitialMetrics}>
           <SafeAreaFrameContext.Provider value={frame}>
@@ -122,12 +149,15 @@ export default function RootLayout() {
           </SafeAreaFrameContext.Provider>
         </SafeAreaProvider>
       </ThemeProvider>
+      </StartupBoundary>
     );
   }
 
   return (
+    <StartupBoundary>
     <ThemeProvider>
       <SafeAreaProvider initialMetrics={providerInitialMetrics}>{content}</SafeAreaProvider>
     </ThemeProvider>
+    </StartupBoundary>
   );
 }
