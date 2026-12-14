@@ -49,9 +49,13 @@ jobs:
       - name: Generate Android project
         run: npx expo prebuild --platform android --no-install
 
+      - name: Resolve Gradle dependencies
+        working-directory: cobra-manus-app/android
+        run: ./gradlew :app:dependencies --no-daemon
+
       - name: Align cached AAR metadata with available SDK
         run: |
-          find "$HOME/.gradle/caches" -type f -name aar-metadata.properties -print0 | xargs -0 -r sed -i 's/minCompileSdk=37/minCompileSdk=36/g'
+          find "$HOME" -type f -name aar-metadata.properties -print0 2>/dev/null | xargs -0 -r sed -i 's/minCompileSdk=37/minCompileSdk=36/g'
 
       - name: Build release APK
         working-directory: cobra-manus-app/android
