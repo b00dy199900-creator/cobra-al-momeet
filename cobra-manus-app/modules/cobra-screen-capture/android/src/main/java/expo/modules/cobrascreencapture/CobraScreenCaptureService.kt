@@ -5,6 +5,7 @@ import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.PixelFormat
@@ -45,7 +46,6 @@ class CobraScreenCaptureService : Service() {
       stopCapture("invalid_permission_data")
       return START_NOT_STICKY
     }
-    startForeground(NOTIFICATION_ID, buildNotification())
     startProjection(resultCode, resultData)
     return START_NOT_STICKY
   }
@@ -55,6 +55,16 @@ class CobraScreenCaptureService : Service() {
     try {
       val manager = getSystemService(MEDIA_PROJECTION_SERVICE) as android.media.projection.MediaProjectionManager
       projection = manager.getMediaProjection(resultCode, resultData)
+        ?: throw IllegalStateException("MediaProjection غير متاحة بعد منح الإذن")
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        startForeground(
+          NOTIFICATION_ID,
+          buildNotification(),
+          ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROJECTION,
+        )
+      } else {
+        startForeground(NOTIFICATION_ID, buildNotification())
+      }
       val metrics = Resources.getSystem().displayMetrics
       val width = metrics.widthPixels.coerceAtLeast(320)
       val height = metrics.heightPixels.coerceAtLeast(320)
