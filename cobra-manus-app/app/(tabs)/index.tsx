@@ -127,7 +127,7 @@ export default function HomeScreen() {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.header}>
           <View style={styles.brandBlock}>
-            <View style={styles.logoRing}><Image source={{ uri: COBRA_LOGO }} style={styles.logo} /></View>
+            <View style={styles.logoRing}><Image source={COBRA_LOGO} style={styles.logo} /></View>
             <View><Text style={styles.brand}>كوبرا</Text><Text style={styles.subtitle}>ذكاء يراقب السوق معك</Text></View>
           </View>
           <View style={styles.livePill}><View style={[styles.liveDot, isLive && styles.liveDotActive]} /><Text style={styles.liveText}>{isLive ? "تحليل حي" : "متوقف"}</Text></View>
