@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
+import * as Notifications from "expo-notifications";
 import { ScreenContainer } from "@/components/screen-container";
 
 const COBRA_LOGO = require("../../assets/images/cobra-logo.png");
@@ -43,6 +44,16 @@ export default function HomeScreen() {
   const [lastUpdate, setLastUpdate] = useState("منذ 12 ثانية");
 
   useEffect(() => {
+    if (Platform.OS !== "android") return;
+    void Notifications.setNotificationChannelAsync("cobra-signals", {
+      name: "إشارات كوبرا",
+      importance: 6,
+      vibrationPattern: [0, 250, 150, 250],
+      lightColor: "#B8F54A",
+    });
+  }, []);
+
+  useEffect(() => {
     if (!isLive) return;
     const timer = setInterval(() => setLastUpdate("الآن"), 5000);
     return () => clearInterval(timer);
@@ -50,7 +61,35 @@ export default function HomeScreen() {
 
   const details = useMemo(() => modeDetails[marketMode], [marketMode]);
 
-  const toggleSession = () => setIsLive((current) => !current);
+  const notify = async (title: string, body: string) => {
+    if (Platform.OS === "web") return;
+    const permissions = await Notifications.getPermissionsAsync();
+    let status = permissions.status;
+    if (status !== "granted") {
+      status = (await Notifications.requestPermissionsAsync()).status;
+    }
+    if (status !== "granted") return;
+    await Notifications.scheduleNotificationAsync({
+      content: { title, body, sound: "default" },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, repeats: false, channelId: "cobra-signals" },
+    });
+  };
+
+  const toggleSession = () => {
+    setIsLive((current) => {
+      const next = !current;
+      if (next) void notify("كوبرا بدأ التحليل", `الفاصل ${interval} · وضع ${strategy}`);
+      return next;
+    });
+  };
+
+  const changeMarketMode = (nextMode: MarketMode) => {
+    setMarketMode(nextMode);
+    if (isLive) {
+      const nextDetails = modeDetails[nextMode];
+      void notify(`إشارة كوبرا: ${nextDetails.signal}`, `${nextDetails.note} · ثقة ${nextDetails.confidence}%`);
+    }
+  };
 
   return (
     <ScreenContainer edges={["top", "left", "right"]} containerClassName="bg-[#0B0F0D]" safeAreaClassName="bg-[#0B0F0D]">
@@ -86,7 +125,7 @@ export default function HomeScreen() {
         </View>
 
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>حالة السوق</Text><Text style={styles.sectionHint}>يتعامل مع كل الظروف</Text></View>
-        <View style={styles.marketRow}>{MARKET_MODES.map((item) => <Pressable key={item.id} onPress={() => setMarketMode(item.id)} style={[styles.marketButton, marketMode === item.id && { borderColor: item.color, backgroundColor: `${item.color}12` }]}><MaterialIcons name={item.icon as any} size={20} color={marketMode === item.id ? item.color : "#637366"} /><Text style={[styles.marketText, marketMode === item.id && { color: item.color }]}>{item.label}</Text></Pressable>)}</View>
+        <View style={styles.marketRow}>{MARKET_MODES.map((item) => <Pressable key={item.id} onPress={() => changeMarketMode(item.id)} style={[styles.marketButton, marketMode === item.id && { borderColor: item.color, backgroundColor: `${item.color}12` }]}><MaterialIcons name={item.icon as any} size={20} color={marketMode === item.id ? item.color : "#637366"} /><Text style={[styles.marketText, marketMode === item.id && { color: item.color }]}>{item.label}</Text></Pressable>)}</View>
 
         <View style={styles.chartCard}><View style={styles.chartHeader}><View><Text style={styles.sectionTitle}>نبض الشارت</Text><Text style={styles.sectionHint}>ملخص بصري للزخم</Text></View><Text style={styles.momentum}>زخم {marketMode === "range" ? "متوازن" : marketMode === "up" ? "إيجابي" : "سلبي"}</Text></View><Sparkline mode={marketMode} /><View style={styles.metricsRow}><View><Text style={styles.metricLabel}>الاتجاه</Text><Text style={styles.metricValue}>{marketMode === "range" ? "جانبي" : marketMode === "up" ? "صاعد" : "هابط"}</Text></View><View><Text style={styles.metricLabel}>المخاطرة</Text><Text style={styles.metricValue}>{strategy === "هجومي" ? "مرتفعة" : "متوسطة"}</Text></View><View><Text style={styles.metricLabel}>الشموع</Text><Text style={styles.metricValue}>24</Text></View></View></View>
 
