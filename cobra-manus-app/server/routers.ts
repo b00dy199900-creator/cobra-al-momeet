@@ -4,7 +4,12 @@ import {
 } from "./_core/cookies";
 import { systemRouter } from "./_core/systemRouter";
 import { protectedProcedure, publicProcedure, router } from "./_core/trpc";
-import { analyzeChart, chartAnalysisInput } from "./chart-analysis";
+import {
+  analyzeChart,
+  chartAnalysisInput,
+  chartFrameAnalysisInput,
+  uploadAndAnalyzeChartFrame,
+} from "./chart-analysis";
 
 export const appRouter = router({
   // if you need to use socket.io, read and register route in server/_core/index.ts, all api should start with '/api/' so that the gateway can route correctly
@@ -25,6 +30,9 @@ export const appRouter = router({
 
   analysis: router({
     analyze: protectedProcedure.input(chartAnalysisInput).mutation(({ input }) => analyzeChart(input)),
+    analyzeFrame: protectedProcedure
+      .input(chartFrameAnalysisInput)
+      .mutation(({ input }) => uploadAndAnalyzeChartFrame(input)),
   }),
 
   // TODO: add feature routers here, e.g.

@@ -54,4 +54,5 @@ Electric Cobra Lime: `#B8F54A`.
 - `expo-notifications` يجهز قناة Android باسم `cobra-signals` ويطلب الإذن عند بدء الجلسة، مع تنبيه عند تغير الإشارة أثناء المراقبة.
 - `modules/cobra-screen-capture` يضيف جسر Android مستقلًا: يطلب MediaProjection، يشغّل Foreground Service من نوع `mediaProjection`، وينشئ VirtualDisplay وImageReader مع تحرير الإطارات فورًا لتقليل ضغط الذاكرة على جهاز 8GB.
 - `lib/cobra-screen-capture.ts` يربط زر الجلسة بالجسر عند توفر APK/Development Build، بينما يعرض الويب وExpo Go رسالة واضحة بأن الالتقاط الأصلي غير مدعوم هناك.
+- `analysis.analyzeFrame` يستقبل JPEG مشفرًا من العميل، يرفعه إلى التخزين الخاص، ينشئ رابطًا مؤقتًا، ثم يمرره إلى نموذج الرؤية؛ لا تُحفظ مفاتيح التخزين أو الذكاء الاصطناعي داخل التطبيق.
 - المرحلة التالية بعد بناء APK: اختبار الإذن والخدمة على Android 13/Infinix HOT 40 Pro، ثم ضغط آخر إطار وإرساله عبر endpoint الخادم المحمي وفق الفاصل والوضع، مع ضبط سقف التكلفة قبل التحليل الحي.

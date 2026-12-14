@@ -1,8 +1,15 @@
 import { z } from "zod";
 import { invokeLLM, type MessageContent } from "./_core/llm";
+import { storageGetSignedUrl, storagePut } from "./storage";
 
 export const chartAnalysisInput = z.object({
   imageUrl: z.string().url().max(4096),
+  interval: z.enum(["1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m"]),
+  strategy: z.enum(["متوسط", "هجومي"]),
+});
+
+export const chartFrameAnalysisInput = z.object({
+  imageBase64: z.string().min(128).max(3_000_000),
   interval: z.enum(["1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m"]),
   strategy: z.enum(["متوسط", "هجومي"]),
 });
@@ -62,4 +69,23 @@ export async function analyzeChart(input: z.infer<typeof chartAnalysisInput>): P
   const content = result.choices?.[0]?.message?.content;
   if (!content) throw new Error("لم يُرجع نموذج التحليل محتوى");
   return chartAnalysisSchema.parse(parseJsonObject(contentToText(content)));
+}
+
+export async function uploadAndAnalyzeChartFrame(
+  input: z.infer<typeof chartFrameAnalysisInput>,
+): Promise<ChartAnalysis> {
+  const parsedInput = chartFrameAnalysisInput.parse(input);
+  const encoded = parsedInput.imageBase64.replace(/^data:image\/jpeg;base64,/, "");
+  const bytes = Buffer.from(encoded, "base64");
+  if (bytes.length < 96 || bytes.length > 2_250_000) {
+    throw new Error("حجم لقطة الشارت غير صالح للتحليل.");
+  }
+
+  const uploaded = await storagePut(`cobra/frames/${Date.now()}.jpg`, bytes, "image/jpeg");
+  const signedUrl = await storageGetSignedUrl(uploaded.key);
+  return analyzeChart({
+    imageUrl: signedUrl,
+    interval: parsedInput.interval,
+    strategy: parsedInput.strategy,
+  });
 }
