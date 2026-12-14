@@ -50,4 +50,5 @@ Electric Cobra Lime: `#B8F54A`.
 - Expo Router + React Native + TypeScript + NativeWind.
 - الشاشة الرئيسية في `app/(tabs)/index.tsx` مع حالات محلية للعرض الأولي.
 - البيانات الحالية نموذجية ومولدة محليًا إلى أن يتم إضافة endpoint آمن للتحليل.
-- لاحقًا: Native MediaProjection لأندرويد، خادم يربط Service API/LLM، وexpo-notifications للتنبيهات.
+- `server/chart-analysis.ts` يعرّف عقدًا محميًا يستقبل لقطة عامة قابلة للوصول والفاصل والوضع، ويرجع إشارة وحالة وثقة وزخم وملاحظة بعد التحقق بـ Zod.
+- لاحقًا: Native MediaProjection لأندرويد، ربط واجهة التطبيق بالمسار بعد موافقة تكلفة AI، وexpo-notifications للتنبيهات.
