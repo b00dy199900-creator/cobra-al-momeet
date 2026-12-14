@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Notifications from "expo-notifications";
+import { AndroidImportance, AndroidNotificationPriority, AndroidNotificationVisibility } from "expo-notifications";
 import { ScreenContainer } from "@/components/screen-container";
 import { getCobraScreenCapture, listenToCobraFrames } from "@/lib/cobra-screen-capture";
 import { trpc } from "@/lib/trpc";
@@ -51,10 +52,10 @@ export default function HomeScreen() {
     if (Platform.OS !== "android") return;
     void Notifications.setNotificationChannelAsync("cobra-signals", {
       name: "إشارات كوبرا",
-      importance: Notifications.AndroidImportance.MAX,
+      importance: AndroidImportance.MAX,
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#B8F54A",
-      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
+      lockscreenVisibility: AndroidNotificationVisibility.PUBLIC,
     });
     void Notifications.requestPermissionsAsync();
   }, []);
@@ -74,8 +75,8 @@ export default function HomeScreen() {
     }
     if (status !== "granted") return;
     await Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: "default", channelId: "cobra-signals", priority: Notifications.AndroidNotificationPriority.MAX },
-      trigger: null,
+      content: { title, body, sound: "default", priority: AndroidNotificationPriority.MAX },
+      trigger: { channelId: "cobra-signals" },
     });
   };
 
@@ -89,6 +90,9 @@ export default function HomeScreen() {
           const mode = result.marketState === "صاعد" ? "up" : result.marketState === "هابط" ? "down" : "range";
           setMarketMode(mode);
           void notify(`إشارة كوبرا: ${result.signal}`, `${result.note} · ثقة ${result.confidence}%`);
+        },
+        onError: () => {
+          void notify("تعذر تحليل لقطة الشارت", "تحقق من اتصال الإنترنت والخادم ثم سيحاول كوبرا في اللقطة التالية.");
         },
       });
     });
