@@ -57,6 +57,31 @@ jobs:
         working-directory: cobra-manus-app/android
         run: ./gradlew :app:assembleRelease --no-daemon -x :app:checkReleaseAarMetadata -x :expo:checkReleaseAarMetadata -x :expo:bundleReleaseLocalLintAar -x :app:lintVitalAnalyzeRelease -x :app:generateReleaseLintVitalReportModel -x :app:lintVitalReportRelease -x :app:lintVitalRelease
 
+      - name: Sign release APK
+        working-directory: cobra-manus-app/android
+        run: |
+          keytool -genkeypair -v \
+            -keystore cobra-release.keystore \
+            -alias cobra \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -storepass cobra-release-password \
+            -keypass cobra-release-password \
+            -dname "CN=Cobra, OU=Mobile, O=Cobra, L=CA, ST=CA, C=US" \
+            -noprompt
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -f -p 4 \
+            app/build/outputs/apk/release/app-release.apk \
+            app/build/outputs/apk/release/app-release-aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" sign \
+            --ks cobra-release.keystore \
+            --ks-key-alias cobra \
+            --ks-pass pass:cobra-release-password \
+            --key-pass pass:cobra-release-password \
+            --out app/build/outputs/apk/release/app-release.apk \
+            app/build/outputs/apk/release/app-release-aligned.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose app/build/outputs/apk/release/app-release.apk
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
