@@ -46,7 +46,11 @@ class CobraScreenCaptureService : Service() {
       stopCapture("invalid_permission_data")
       return START_NOT_STICKY
     }
-    startProjection(resultCode, resultData)
+    try {
+      startProjection(resultCode, resultData)
+    } catch (_: Throwable) {
+      stopCapture("capture_start_failed")
+    }
     return START_NOT_STICKY
   }
 
@@ -66,19 +70,27 @@ class CobraScreenCaptureService : Service() {
         startForeground(NOTIFICATION_ID, buildNotification())
       }
       val metrics = Resources.getSystem().displayMetrics
-      val width = metrics.widthPixels.coerceAtLeast(320)
-      val height = metrics.heightPixels.coerceAtLeast(320)
-      val density = metrics.densityDpi
+      val sourceWidth = metrics.widthPixels.coerceAtLeast(320)
+      val sourceHeight = metrics.heightPixels.coerceAtLeast(320)
+      val maxDimension = 1280f
+      val scale = minOf(1f, maxDimension / maxOf(sourceWidth, sourceHeight).toFloat())
+      val width = (sourceWidth * scale).toInt().coerceAtLeast(320)
+      val height = (sourceHeight * scale).toInt().coerceAtLeast(320)
+      val density = (metrics.densityDpi * scale).toInt().coerceAtLeast(160)
       worker = HandlerThread("CobraCapture").also { it.start() }
       handler = Handler(worker!!.looper)
       imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
       imageReader?.setOnImageAvailableListener({ reader ->
-        reader.acquireLatestImage()?.use { image ->
-          val now = System.currentTimeMillis()
-          if (now - lastFrameAt < FRAME_INTERVAL_MS) return@setOnImageAvailableListener
-          val encoded = encodeJpeg(image) ?: return@setOnImageAvailableListener
-          lastFrameAt = now
-          frameEmitter?.invoke(encoded, now.toString())
+        try {
+          reader.acquireLatestImage()?.use { image ->
+            val now = System.currentTimeMillis()
+            if (now - lastFrameAt < FRAME_INTERVAL_MS) return@setOnImageAvailableListener
+            val encoded = encodeJpeg(image) ?: return@setOnImageAvailableListener
+            lastFrameAt = now
+            frameEmitter?.invoke(encoded, now.toString())
+          }
+        } catch (_: Throwable) {
+          stateEmitter?.invoke("error", "frame_processing_failed")
         }
       }, handler)
       virtualDisplay = projection?.createVirtualDisplay(
@@ -88,7 +100,7 @@ class CobraScreenCaptureService : Service() {
       )
       isRunning = true
       stateEmitter?.invoke("started", null)
-    } catch (error: Exception) {
+    } catch (_: Throwable) {
       stopCapture("capture_init_failed")
     }
   }
@@ -109,7 +121,7 @@ class CobraScreenCaptureService : Service() {
       if (cropped !== bitmap) cropped.recycle()
       bitmap.recycle()
       Base64.encodeToString(output.toByteArray(), Base64.NO_WRAP)
-    } catch (_: Exception) {
+    } catch (_: Throwable) {
       null
     }
   }
@@ -154,7 +166,7 @@ class CobraScreenCaptureService : Service() {
     const val EXTRA_RESULT_DATA = "cobra_result_data"
     const val CHANNEL_ID = "cobra-screen-capture"
     const val NOTIFICATION_ID = 8108
-    const val JPEG_QUALITY = 40
+    const val JPEG_QUALITY = 35
     @Volatile var isRunning: Boolean = false
     @Volatile var stateEmitter: ((String, String?) -> Unit)? = null
     @Volatile var frameEmitter: ((String, String) -> Unit)? = null
