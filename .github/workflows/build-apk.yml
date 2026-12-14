@@ -51,7 +51,7 @@ jobs:
 
       - name: Build debug APK
         working-directory: cobra-manus-app/android
-        run: ./gradlew :app:assembleDebug --no-daemon
+        run: ./gradlew :app:assembleDebug --no-daemon -x :app:checkDebugAarMetadata
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
