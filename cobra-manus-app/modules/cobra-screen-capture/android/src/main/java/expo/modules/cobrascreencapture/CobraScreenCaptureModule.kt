@@ -4,6 +4,8 @@ import android.app.Activity
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
@@ -23,7 +25,9 @@ class CobraScreenCaptureModule : Module() {
         sendEvent("onCaptureState", payload)
       }
       CobraScreenCaptureService.frameEmitter = { imageBase64, capturedAt ->
-        sendEvent("onCaptureFrame", mapOf("imageBase64" to imageBase64, "capturedAt" to capturedAt))
+        Handler(Looper.getMainLooper()).post {
+          sendEvent("onCaptureFrame", mapOf("imageBase64" to imageBase64, "capturedAt" to capturedAt))
+        }
       }
     }
 

@@ -25,7 +25,7 @@ const publicRuntime = {
 const config = {
   name: "كوبرا",
   slug: "cobra",
-  version: "1.0.7",
+  version: "1.0.8",
   extra: publicRuntime,
   orientation: "portrait",
   icon: "./assets/images/icon.png",
