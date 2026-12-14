@@ -65,7 +65,7 @@ class CobraScreenCaptureService : Service() {
       imageReader?.setOnImageAvailableListener({ reader ->
         reader.acquireLatestImage()?.use { image ->
           val now = System.currentTimeMillis()
-          if (now - lastFrameAt < frameIntervalMs) return@setOnImageAvailableListener
+          if (now - lastFrameAt < FRAME_INTERVAL_MS) return@setOnImageAvailableListener
           val encoded = encodeJpeg(image) ?: return@setOnImageAvailableListener
           lastFrameAt = now
           frameEmitter?.invoke(encoded, now.toString())
@@ -148,20 +148,6 @@ class CobraScreenCaptureService : Service() {
     @Volatile var isRunning: Boolean = false
     @Volatile var stateEmitter: ((String, String?) -> Unit)? = null
     @Volatile var frameEmitter: ((String, String) -> Unit)? = null
-    @Volatile private var frameIntervalMs = 300_000L
-
-    fun setFrameInterval(interval: String) {
-      frameIntervalMs = when (interval) {
-        "1m" -> 60_000L
-        "2m" -> 120_000L
-        "3m" -> 180_000L
-        "4m" -> 240_000L
-        "5m" -> 300_000L
-        "6m" -> 360_000L
-        "7m" -> 420_000L
-        "8m" -> 480_000L
-        else -> 300_000L
-      }
-    }
+    const val FRAME_INTERVAL_MS = 60_000L
   }
 }
