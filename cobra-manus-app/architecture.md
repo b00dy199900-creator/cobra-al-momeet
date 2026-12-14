@@ -52,4 +52,6 @@ Electric Cobra Lime: `#B8F54A`.
 - البيانات الحالية نموذجية ومولدة محليًا إلى أن يتم إضافة endpoint آمن للتحليل.
 - `server/chart-analysis.ts` يعرّف عقدًا محميًا يستقبل لقطة عامة قابلة للوصول والفاصل والوضع، ويرجع إشارة وحالة وثقة وزخم وملاحظة بعد التحقق بـ Zod.
 - `expo-notifications` يجهز قناة Android باسم `cobra-signals` ويطلب الإذن عند بدء الجلسة، مع تنبيه عند تغير الإشارة أثناء المراقبة.
-- لاحقًا: Native MediaProjection لأندرويد، ربط واجهة التطبيق بالمسار بعد موافقة تكلفة AI. الهدف الأول Android 13 على Infinix HOT 40 Pro.
+- `modules/cobra-screen-capture` يضيف جسر Android مستقلًا: يطلب MediaProjection، يشغّل Foreground Service من نوع `mediaProjection`، وينشئ VirtualDisplay وImageReader مع تحرير الإطارات فورًا لتقليل ضغط الذاكرة على جهاز 8GB.
+- `lib/cobra-screen-capture.ts` يربط زر الجلسة بالجسر عند توفر APK/Development Build، بينما يعرض الويب وExpo Go رسالة واضحة بأن الالتقاط الأصلي غير مدعوم هناك.
+- المرحلة التالية بعد بناء APK: اختبار الإذن والخدمة على Android 13/Infinix HOT 40 Pro، ثم ضغط آخر إطار وإرساله عبر endpoint الخادم المحمي وفق الفاصل والوضع، مع ضبط سقف التكلفة قبل التحليل الحي.
