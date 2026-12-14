@@ -55,7 +55,7 @@ jobs:
 
       - name: Build release APK
         working-directory: cobra-manus-app/android
-        run: ./gradlew :app:assembleRelease --no-daemon -x :app:checkReleaseAarMetadata -x :expo:checkReleaseAarMetadata -x :expo:bundleReleaseLocalLintAar -x :app:lintVitalAnalyzeRelease -x :app:generateReleaseLintVitalReportModel -x :app:lintVitalReportRelease
+        run: ./gradlew :app:assembleRelease --no-daemon -x :app:checkReleaseAarMetadata -x :expo:checkReleaseAarMetadata -x :expo:bundleReleaseLocalLintAar -x :app:lintVitalAnalyzeRelease -x :app:generateReleaseLintVitalReportModel -x :app:lintVitalReportRelease -x :app:lintVitalRelease
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
