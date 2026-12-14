@@ -106,10 +106,12 @@ export default function HomeScreen() {
       void notify("نسخة أندرويد مطلوبة", "مشاركة الشاشة تحتاج Development Build أو APK مثبتًا.");
       return;
     }
-    void capture.startCapture().then(() => {
+    void (async () => {
+      await capture.setAnalysisInterval?.(interval);
+      await capture.startCapture();
       setIsLive(true);
       void notify("كوبرا بدأ التحليل", `الفاصل ${interval} · وضع ${strategy}`);
-    }).catch(() => {
+    })().catch(() => {
       void notify("تعذر بدء مشاركة الشاشة", "تحقق من قبول إذن مشاركة الشاشة ثم حاول مرة أخرى.");
     });
   };

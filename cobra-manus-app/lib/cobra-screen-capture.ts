@@ -5,6 +5,7 @@ type CaptureModule = {
   startCapture: () => Promise<void>;
   stopCapture: () => Promise<void>;
   getStatus: () => Promise<CaptureStatus>;
+  setAnalysisInterval?: (interval: string) => Promise<void>;
   addListener?: (event: string, listener: (event: never) => void) => { remove: () => void };
 };
 

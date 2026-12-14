@@ -67,6 +67,10 @@ class CobraScreenCaptureModule : Module() {
       mapOf("active" to CobraScreenCaptureService.isRunning, "supported" to true)
     }
 
+    AsyncFunction("setAnalysisInterval") { interval: String ->
+      CobraScreenCaptureService.setFrameInterval(interval)
+    }
+
     OnActivityResult { activity, payload ->
       if (payload.requestCode != requestCode) return@OnActivityResult
       val promise = pendingStart
