@@ -54,7 +54,7 @@ const config = {
     ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to access your microphone." }],
     ["expo-video", { supportsBackgroundPlayback: true, supportsPictureInPicture: true }],
     ["expo-splash-screen", { image: "./assets/images/splash-icon.png", imageWidth: 200, resizeMode: "contain", backgroundColor: "#0B0F0D", dark: { backgroundColor: "#0B0F0D" } }],
-    ["expo-build-properties", { android: { buildArchs: ["armeabi-v7a", "arm64-v8a"], minSdkVersion: 24 } }],
+    ["expo-build-properties", { android: { buildArchs: ["armeabi-v7a", "arm64-v8a"], minSdkVersion: 24, compileSdkVersion: 35, targetSdkVersion: 35, buildToolsVersion: "35.0.0" } }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
 } as ExpoConfig & { logoUrl: string };
