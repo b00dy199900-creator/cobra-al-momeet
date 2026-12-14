@@ -51,10 +51,12 @@ export default function HomeScreen() {
     if (Platform.OS !== "android") return;
     void Notifications.setNotificationChannelAsync("cobra-signals", {
       name: "إشارات كوبرا",
-      importance: 6,
+      importance: Notifications.AndroidImportance.MAX,
       vibrationPattern: [0, 250, 150, 250],
       lightColor: "#B8F54A",
+      lockscreenVisibility: Notifications.AndroidNotificationVisibility.PUBLIC,
     });
+    void Notifications.requestPermissionsAsync();
   }, []);
 
   useEffect(() => {
@@ -72,8 +74,8 @@ export default function HomeScreen() {
     }
     if (status !== "granted") return;
     await Notifications.scheduleNotificationAsync({
-      content: { title, body, sound: "default" },
-      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 1, repeats: false, channelId: "cobra-signals" },
+      content: { title, body, sound: "default", channelId: "cobra-signals", priority: Notifications.AndroidNotificationPriority.MAX },
+      trigger: null,
     });
   };
 
