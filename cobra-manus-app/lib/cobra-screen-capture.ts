@@ -1,0 +1,25 @@
+import { Platform } from "react-native";
+import type { CaptureStatus } from "../modules/cobra-screen-capture/src/CobraScreenCapture.types";
+
+type CaptureModule = {
+  startCapture: () => Promise<void>;
+  stopCapture: () => Promise<void>;
+  getStatus: () => Promise<CaptureStatus>;
+  addListener?: (event: string, listener: (event: { state: string; reason?: string }) => void) => { remove: () => void };
+};
+
+let cached: CaptureModule | null | undefined;
+
+export function getCobraScreenCapture(): CaptureModule | null {
+  if (cached !== undefined) return cached;
+  if (Platform.OS === "web") {
+    cached = null;
+    return cached;
+  }
+  try {
+    cached = require("../modules/cobra-screen-capture/src/CobraScreenCaptureModule").default as CaptureModule;
+  } catch {
+    cached = null;
+  }
+  return cached;
+}

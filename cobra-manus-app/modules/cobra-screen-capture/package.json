@@ -1,0 +1,8 @@
+{
+  "name": "cobra-screen-capture",
+  "version": "0.1.0",
+  "private": true,
+  "main": "src/CobraScreenCaptureModule.ts",
+  "types": "src/CobraScreenCapture.types.ts",
+  "expo": { "autolinking": { "android": { "modules": ["expo.modules.cobrascreencapture.CobraScreenCaptureModule"] } } }
+}

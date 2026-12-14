@@ -3,6 +3,7 @@ import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from "
 import MaterialIcons from "@expo/vector-icons/MaterialIcons";
 import * as Notifications from "expo-notifications";
 import { ScreenContainer } from "@/components/screen-container";
+import { getCobraScreenCapture } from "@/lib/cobra-screen-capture";
 
 const COBRA_LOGO = require("../../assets/images/cobra-logo.png");
 const INTERVALS = ["1m", "2m", "3m", "4m", "5m", "6m", "7m", "8m"];
@@ -76,10 +77,21 @@ export default function HomeScreen() {
   };
 
   const toggleSession = () => {
-    setIsLive((current) => {
-      const next = !current;
-      if (next) void notify("كوبرا بدأ التحليل", `الفاصل ${interval} · وضع ${strategy}`);
-      return next;
+    const capture = getCobraScreenCapture();
+    if (isLive) {
+      setIsLive(false);
+      void capture?.stopCapture();
+      return;
+    }
+    if (!capture) {
+      void notify("نسخة أندرويد مطلوبة", "مشاركة الشاشة تحتاج Development Build أو APK مثبتًا.");
+      return;
+    }
+    void capture.startCapture().then(() => {
+      setIsLive(true);
+      void notify("كوبرا بدأ التحليل", `الفاصل ${interval} · وضع ${strategy}`);
+    }).catch(() => {
+      void notify("تعذر بدء مشاركة الشاشة", "تحقق من قبول إذن مشاركة الشاشة ثم حاول مرة أخرى.");
     });
   };
 
@@ -107,7 +119,7 @@ export default function HomeScreen() {
         <View style={styles.sessionCard}>
           <View style={styles.sessionTop}><View><Text style={styles.cardEyebrow}>مصدر التحليل</Text><Text style={styles.sessionTitle}>شاشة الهاتف</Text><Text style={styles.sessionMeta}>{isLive ? "تم منح الإذن · تتم المراقبة" : "بانتظار إذن مشاركة الشاشة"}</Text></View><View style={[styles.screenIcon, isLive && styles.screenIconActive]}><MaterialIcons name="screen-share" size={25} color={isLive ? "#0B0F0D" : "#B8F54A"} /></View></View>
           <Pressable onPress={toggleSession} style={({ pressed }) => [styles.sessionButton, isLive && styles.stopButton, pressed && { opacity: 0.82 }]}><MaterialIcons name={isLive ? "stop-circle" : "play-circle-filled"} size={22} color={isLive ? "#FF747D" : "#0B0F0D"} /><Text style={[styles.sessionButtonText, isLive && styles.stopButtonText]}>{isLive ? "إيقاف جلسة التحليل" : "ابدأ تحليل الشاشة"}</Text></Pressable>
-          <Text style={styles.helperText}>في النسخة الكاملة سيطلب كوبرا إذن مشاركة الشاشة من أندرويد قبل بدء القراءة.</Text>
+          <Text style={styles.helperText}>يطلب كوبرا إذن مشاركة الشاشة من أندرويد قبل بدء القراءة. يلزم APK أو Development Build؛ معاينة الويب لا تستطيع التقاط شاشة الهاتف.</Text>
         </View>
 
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>وضع التحليل</Text><Text style={styles.sectionHint}>اختر أسلوب الإشارة</Text></View>

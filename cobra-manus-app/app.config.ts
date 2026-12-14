@@ -50,6 +50,7 @@ const config = {
     "expo-asset",
     "expo-router",
     "expo-notifications",
+    "./plugins/with-cobra-screen-capture.js",
     ["expo-audio", { microphonePermission: "Allow $(PRODUCT_NAME) to access your microphone." }],
     ["expo-video", { supportsBackgroundPlayback: true, supportsPictureInPicture: true }],
     ["expo-splash-screen", { image: "./assets/images/splash-icon.png", imageWidth: 200, resizeMode: "contain", backgroundColor: "#0B0F0D", dark: { backgroundColor: "#0B0F0D" } }],
