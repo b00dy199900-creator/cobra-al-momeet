@@ -5,6 +5,7 @@ import * as Notifications from "expo-notifications";
 import { AndroidImportance, AndroidNotificationPriority, AndroidNotificationVisibility } from "expo-notifications";
 import { ScreenContainer } from "@/components/screen-container";
 import { getCobraScreenCapture, listenToCobraFrames } from "@/lib/cobra-screen-capture";
+import { attachDatasetAnalysis, getDatasetSampleCount, saveDatasetFrame } from "@/lib/cobra-dataset";
 import { trpc } from "@/lib/trpc";
 
 const COBRA_LOGO = require("../../assets/images/cobra-logo.png");
@@ -46,7 +47,13 @@ export default function HomeScreen() {
   const [strategy, setStrategy] = useState<Strategy>("متوسط");
   const [marketMode, setMarketMode] = useState<MarketMode>("up");
   const [lastUpdate, setLastUpdate] = useState("منذ 12 ثانية");
+  const [collectingData, setCollectingData] = useState(false);
+  const [datasetCount, setDatasetCount] = useState(0);
   const frameAnalysis = trpc.analysis.analyzeFrame.useMutation();
+
+  useEffect(() => {
+    void getDatasetSampleCount().then(setDatasetCount);
+  }, []);
 
   useEffect(() => {
     if (Platform.OS !== "android") return;
@@ -82,23 +89,41 @@ export default function HomeScreen() {
 
   useEffect(() => {
     if (!isLive) return;
-    const subscription = listenToCobraFrames(({ imageBase64 }) => {
+    const subscription = listenToCobraFrames(({ imageBase64, capturedAt }) => {
       setLastUpdate("تم التقاط لقطة الآن");
       if (frameAnalysis.isPending) return;
-      frameAnalysis.mutate({ imageBase64: `data:image/jpeg;base64,${imageBase64}`, interval, strategy }, {
-        onSuccess: (result) => {
-          setLastUpdate("الآن");
-          const mode = result.marketState === "صاعد" ? "up" : result.marketState === "هابط" ? "down" : "range";
-          setMarketMode(mode);
-          void notify(`إشارة كوبرا: ${result.signal}`, `${result.note} · ثقة ${result.confidence}%`);
-        },
-        onError: () => {
-          void notify("تعذر تحليل لقطة الشارت", "تحقق من اتصال الإنترنت والخادم ثم سيحاول كوبرا في اللقطة التالية.");
-        },
+      const processFrame = async () => {
+        const sample = collectingData
+          ? await saveDatasetFrame({ imageBase64, capturedAt, interval, strategy })
+          : null;
+        if (sample) setDatasetCount((count) => count + 1);
+        frameAnalysis.mutate({ imageBase64: `data:image/jpeg;base64,${imageBase64}`, interval, strategy }, {
+          onSuccess: (result) => {
+            setLastUpdate("الآن");
+            const mode = result.marketState === "صاعد" ? "up" : result.marketState === "هابط" ? "down" : "range";
+            setMarketMode(mode);
+            if (sample) {
+              void attachDatasetAnalysis(sample.id, {
+                signal: result.signal,
+                marketState: result.marketState,
+                confidence: result.confidence,
+                momentum: result.momentum,
+                note: result.note,
+              });
+            }
+            void notify(`إشارة كوبرا: ${result.signal}`, `${result.note} · ثقة ${result.confidence}%`);
+          },
+          onError: () => {
+            void notify("تعذر تحليل لقطة الشارت", "تم حفظ الصورة للتدريب، وسيحاول كوبرا التحليل في اللقطة التالية.");
+          },
+        });
+      };
+      void processFrame().catch(() => {
+        void notify("تعذر حفظ لقطة التدريب", "تحقق من مساحة التخزين ثم حاول مرة أخرى.");
       });
     });
     return () => subscription?.remove();
-  }, [isLive, interval, strategy, frameAnalysis]);
+  }, [isLive, interval, strategy, collectingData, frameAnalysis]);
 
   const details = useMemo(() => modeDetails[marketMode], [marketMode]);
 
@@ -146,6 +171,12 @@ export default function HomeScreen() {
           <View style={styles.sessionTop}><View><Text style={styles.cardEyebrow}>مصدر التحليل</Text><Text style={styles.sessionTitle}>شاشة الهاتف</Text><Text style={styles.sessionMeta}>{isLive ? "تم منح الإذن · تتم المراقبة" : "بانتظار إذن مشاركة الشاشة"}</Text></View><View style={[styles.screenIcon, isLive && styles.screenIconActive]}><MaterialIcons name="screen-share" size={25} color={isLive ? "#0B0F0D" : "#B8F54A"} /></View></View>
           <Pressable onPress={toggleSession} style={({ pressed }) => [styles.sessionButton, isLive && styles.stopButton, pressed && { opacity: 0.82 }]}><MaterialIcons name={isLive ? "stop-circle" : "play-circle-filled"} size={22} color={isLive ? "#FF747D" : "#0B0F0D"} /><Text style={[styles.sessionButtonText, isLive && styles.stopButtonText]}>{isLive ? "إيقاف جلسة التحليل" : "ابدأ تحليل الشاشة"}</Text></Pressable>
           <Text style={styles.helperText}>يطلب كوبرا إذن مشاركة الشاشة من أندرويد قبل بدء القراءة. يلزم APK أو Development Build؛ معاينة الويب لا تستطيع التقاط شاشة الهاتف.</Text>
+        </View>
+
+        <View style={styles.datasetCard}>
+          <View style={styles.datasetHeader}><View><Text style={styles.cardEyebrow}>تجهيز الذكاء المحلي</Text><Text style={styles.datasetTitle}>جمع لقطات التدريب</Text><Text style={styles.datasetMeta}>{datasetCount} لقطة محفوظة محليًا</Text></View><MaterialIcons name="photo-library" size={27} color={collectingData ? "#0B0F0D" : "#B8F54A"} /></View>
+          <Pressable onPress={() => setCollectingData((value) => !value)} style={[styles.datasetToggle, collectingData && styles.datasetToggleActive]}><View style={[styles.toggleKnob, collectingData && styles.toggleKnobActive]} /><Text style={[styles.datasetToggleText, collectingData && styles.datasetToggleTextActive]}>{collectingData ? "جمع البيانات مفعّل" : "تفعيل جمع البيانات"}</Text></Pressable>
+          <Text style={styles.helperText}>عند التفعيل يحفظ كوبرا صورة كل لقطة مع وقتها والفاصل والوضع ونتيجة التحليل داخل الهاتف فقط. لا تُرفع الصور للتدريب تلقائيًا.</Text>
         </View>
 
         <View style={styles.sectionHeading}><Text style={styles.sectionTitle}>وضع التحليل</Text><Text style={styles.sectionHint}>اختر أسلوب الإشارة</Text></View>
@@ -201,6 +232,16 @@ const styles = StyleSheet.create({
   sessionButtonText: { color: "#0B0F0D", fontSize: 14, fontWeight: "800" },
   stopButtonText: { color: "#FF747D" },
   helperText: { color: "#657768", fontSize: 10, lineHeight: 16, textAlign: "right" },
+  datasetCard: { backgroundColor: "#101811", borderWidth: 1, borderColor: "#30442F", borderRadius: 20, padding: 15, gap: 12 },
+  datasetHeader: { flexDirection: "row-reverse", justifyContent: "space-between", alignItems: "center" },
+  datasetTitle: { color: "#F3F7EF", fontSize: 16, fontWeight: "800", textAlign: "right", marginTop: 2 },
+  datasetMeta: { color: "#9DB09F", fontSize: 11, textAlign: "right", marginTop: 3 },
+  datasetToggle: { minHeight: 43, borderRadius: 13, backgroundColor: "#172119", borderWidth: 1, borderColor: "#365039", flexDirection: "row-reverse", alignItems: "center", justifyContent: "center", gap: 9 },
+  datasetToggleActive: { backgroundColor: "#B8F54A", borderColor: "#B8F54A" },
+  toggleKnob: { width: 10, height: 10, borderRadius: 5, backgroundColor: "#738A76" },
+  toggleKnobActive: { backgroundColor: "#0B0F0D" },
+  datasetToggleText: { color: "#C0CCC1", fontSize: 12, fontWeight: "800" },
+  datasetToggleTextActive: { color: "#0B0F0D" },
   sectionHeading: { flexDirection: "row-reverse", alignItems: "center", justifyContent: "space-between", marginTop: 2 },
   sectionTitle: { color: "#E8F0E7", fontSize: 15, fontWeight: "800", textAlign: "right" },
   sectionHint: { color: "#718274", fontSize: 11, textAlign: "right" },
