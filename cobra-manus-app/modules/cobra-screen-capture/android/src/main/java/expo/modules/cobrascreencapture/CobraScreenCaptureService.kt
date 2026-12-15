@@ -41,7 +41,12 @@ class CobraScreenCaptureService : Service() {
       return START_NOT_STICKY
     }
     val resultCode = intent?.getIntExtra(EXTRA_RESULT_CODE, -1) ?: -1
-    val resultData = intent?.getParcelableExtra<Intent>(EXTRA_RESULT_DATA)
+    val resultData = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+      intent?.getParcelableExtra(EXTRA_RESULT_DATA, Intent::class.java)
+    } else {
+      @Suppress("DEPRECATION")
+      intent?.getParcelableExtra(EXTRA_RESULT_DATA)
+    }
     if (resultCode < 0 || resultData == null) {
       stopCapture("invalid_permission_data")
       return START_NOT_STICKY
@@ -72,7 +77,9 @@ class CobraScreenCaptureService : Service() {
       val metrics = Resources.getSystem().displayMetrics
       val sourceWidth = metrics.widthPixels.coerceAtLeast(320)
       val sourceHeight = metrics.heightPixels.coerceAtLeast(320)
-      val maxDimension = 1280f
+      // Keep the bridge payload small enough for low-memory Android devices.
+      // The service still captures once per minute; this only changes image size.
+      val maxDimension = 720f
       val scale = minOf(1f, maxDimension / maxOf(sourceWidth, sourceHeight).toFloat())
       val width = (sourceWidth * scale).toInt().coerceAtLeast(320)
       val height = (sourceHeight * scale).toInt().coerceAtLeast(320)
@@ -166,7 +173,7 @@ class CobraScreenCaptureService : Service() {
     const val EXTRA_RESULT_DATA = "cobra_result_data"
     const val CHANNEL_ID = "cobra-screen-capture"
     const val NOTIFICATION_ID = 8108
-    const val JPEG_QUALITY = 35
+    const val JPEG_QUALITY = 30
     @Volatile var isRunning: Boolean = false
     @Volatile var stateEmitter: ((String, String?) -> Unit)? = null
     @Volatile var frameEmitter: ((String, String) -> Unit)? = null

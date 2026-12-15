@@ -83,6 +83,7 @@ export default function HomeScreen() {
   useEffect(() => {
     if (!isLive) return;
     const subscription = listenToCobraFrames(({ imageBase64 }) => {
+      setLastUpdate("تم التقاط لقطة الآن");
       if (frameAnalysis.isPending) return;
       frameAnalysis.mutate({ imageBase64: `data:image/jpeg;base64,${imageBase64}`, interval, strategy }, {
         onSuccess: (result) => {
